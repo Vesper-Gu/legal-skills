@@ -1,0 +1,4 @@
+interface:
+  display_name: "Podcast Notes"
+  short_description: "Make Chinese podcast notes."
+  default_prompt: "Convert this podcast transcript or audio into Obsidian-ready podcast notes."

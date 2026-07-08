@@ -1,0 +1,29 @@
+# Codex Skills
+
+Personal Codex and agent skills exported from local development.
+
+## Included Skills
+
+- `resume-cn-internet`
+- `podcast-notes`
+- `safeai-us-privacy-expert`
+- `security-compliance-cn-data`
+- `css-quant-analysis`
+
+## Layout
+
+```text
+skills/<skill-name>/SKILL.md
+```
+
+Some skills include supporting `references/`, `agents/`, or `scripts/` directories.
+
+## Restore Locally
+
+Copy a skill directory into one of the local skill roots:
+
+```bash
+cp -R skills/<skill-name> ~/.codex/skills/
+```
+
+For project or agent-specific skills, copy it into the relevant `.agents/skills/` directory instead.

@@ -1,0 +1,4 @@
+interface:
+  display_name: "CSS Quant Analysis"
+  short_description: "CSS research design and quant checks"
+  default_prompt: "Use $css-quant-analysis to design a robust quantitative analysis plan for my CSS proposal."
