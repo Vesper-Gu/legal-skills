@@ -8,7 +8,10 @@ Personal Codex and agent skills exported from local development.
 - `podcast-notes`
 - `safeai-us-privacy-expert`
 - `security-compliance-cn-data`
-- `css-quant-analysis`
+
+## Moved to Standalone Repos
+
+- `css-quant-analysis` → [Vesper-Gu/css-quant-analysis](https://github.com/Vesper-Gu/css-quant-analysis)
 
 ## Layout
 

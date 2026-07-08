@@ -1,4 +1,0 @@
-interface:
-  display_name: "CSS Quant Analysis"
-  short_description: "CSS research design, regressions, and publication-quality figures"
-  default_prompt: "Use $css-quant-analysis to design the quantitative analysis for my CSS study, run the models on my data, and generate the figures."
