@@ -1,78 +1,78 @@
 ---
 name: prospectus-data-compliance
-description: Extract, verify, compare, pair, consolidate, and package data-compliance passages from Chinese and English prospectus PDFs, including data security, cybersecurity, personal information protection, privacy, algorithms, and artificial intelligence. Use when screening prospectuses, auditing whether excerpts are authentic and complete, checking Chinese-English counterpart coverage, comparing prospectus versions, merging multiple issuers into a master Word table, or delivering verified bilingual excerpts with page locators, source emphasis, and tracked changes.
+description: 从中英文招股书 PDF 中筛选、摘录、核验、双语配对、版本比较、合并及封装数据合规原文，覆盖数据安全、网络安全、个人信息保护、隐私、算法和人工智能。用于招股书数据合规内容筛选、摘录真实性和完整性审计、中英文对应关系检查、新旧版本比较、多发行人 Word 总表合并，以及带页码定位、原文格式和修订记录的双语交付。
 ---
 
-# Prospectus Data Compliance
+# 招股书数据合规摘录
 
-## Apply the non-negotiable rules
+## 遵守不可妥协的规则
 
-- Treat every prospectus PDF and supplied Word file as read-only evidence. Work on copies and never overwrite an original.
-- Quote source text only. Do not paraphrase, summarize, correct, translate, silently normalize punctuation, add ellipses, or join non-contiguous source passages.
-- Include the complete relevant heading and complete relevant paragraph. If a relevant sentence sits inside a mixed paragraph, include the whole paragraph.
-- Apply the chapter-specific scope gate before authenticity or completeness testing. A passage being verbatim does not make it relevant.
-- Require a direct data-compliance nexus. Mentions of `data`, `AI`, `model`, `algorithm`, `security`, or `information` are candidate signals only and never sufficient grounds for inclusion.
-- In Business, include only paragraphs that directly answer the user's data-inventory/de-identification question or safeguards/counsel-opinion question. Do not expand automatically to the whole product, platform, model, technology, or R&D subsection.
-- Preserve source order, paragraph boundaries, numbering, footnotes, defined terms, printed page number, and meaningful bold/italic emphasis.
-- Never infer that the Chinese and English excerpts are complete merely because each language passed separately. Pair every included item across languages and resolve every one-sided item.
-- Never identify a prospectus as the latest from its filename, PDF metadata, or conversational memory. Prove document identity from the title page and, when available, the official filing record.
-- Use keywords only to generate candidates. Decide relevance by reading the surrounding subsection and chapter context.
-- Separate extraction from verification. Do not let the same search result count as proof that the quotation is authentic or complete.
-- Mark uncertain OCR, font, page, or scope judgments as `REVIEW`; never present them as verified.
-- Do not state “all correct,” “bilingual complete,” or “lawyer-ready” unless every mandatory gate for that claim has a saved passing report.
+- 将所有招股书 PDF 和用户提供的 Word 文件视为只读证据。仅在副本上工作，绝不覆盖原文件。
+- 只引用来源原文。不得改写、概括、纠错、翻译、静默统一标点、添加省略号或拼接不连续的来源内容。
+- 摘录完整的相关标题和完整段落。相关句子位于混合段落中时，保留整个段落。
+- 在核验真实性或完整性之前，先应用章节专属范围门槛。逐字准确不代表符合摘录范围。
+- 要求内容与数据合规存在直接关联。出现 `data`、`AI`、`model`、`algorithm`、`security` 或 `information` 只能生成候选项，不能单独作为纳入理由。
+- 在【业务】章节，仅纳入直接回答“处理哪些数据及其身份状态”或“采取哪些保护措施及律师意见”的段落。不得自动扩展到整个产品、平台、模型、技术或研发小节。
+- 保留来源顺序、段落边界、编号、脚注、定义术语、招股书印刷页码及有意义的粗体和斜体格式。
+- 不得因为中英文分别通过检查就推定双语摘录完整。对每一条纳入内容进行中英文配对，并解决所有单边项目。
+- 不得根据文件名、PDF 元数据或对话记忆认定某份招股书为最新版。根据标题页及可获得的官方申报记录证明文件身份。
+- 关键词仅用于生成候选项。必须阅读所在小节及章节上下文后再判断相关性。
+- 将摘录与核验分开执行。不得把同一次搜索结果同时作为原文真实性或完整性的证明。
+- 将不确定的 OCR、字体、页码或范围判断标为 `REVIEW`，不得作为已核实内容交付。
+- 除非相应结论所需的全部强制 Gate 均有已保存的通过报告，否则不得声称“全部正确”“中英文完整”或“可交付律师”。
 
-## Load the required guidance
+## 读取必需指引
 
-Before selecting passages, read [references/scope.md](references/scope.md) completely.
+开始筛选前，完整阅读 [references/scope.md](references/scope.md)。
 
-Before finalizing any output, read [references/verification.md](references/verification.md) completely.
+最终确定任何输出前，完整阅读 [references/verification.md](references/verification.md)。
 
-Before comparing versions, pairing languages, merging issuers, editing Word, or declaring a deliverable ready, read [references/delivery.md](references/delivery.md) completely.
+比较版本、配对中英文、合并发行人、编辑 Word 或宣告文件可交付前，完整阅读 [references/delivery.md](references/delivery.md)。
 
-If writing to Word, also use the available document skill and follow the tracked-change rules in the verification reference. If reading or rendering PDFs, use the available PDF skill.
+如需写入 Word，同时使用可用的文档处理 skill，并遵守核验指引中的修订规则。如需读取或渲染 PDF，同时使用可用的 PDF skill。
 
-## Run the workflow
+## 执行工作流程
 
-### 1. Register and protect the sources
+### 1. 登记并保护来源文件
 
-1. Record issuer, language, filename, file size, page count, PDF metadata date, title-page document type/date, filing date, filing source, and SHA-256 hash in a version register.
-2. Confirm that the Chinese and English PDFs concern the same issuer, document type, and offering version. Record any mismatch. Treat `application proof`, `hearing proof`, `prospectus`, and `global offering` as different document identities.
-3. Run `scripts/verify_version_register.py`. Do not start a version comparison or clean bilingual pass while its report is not `PASS`.
-4. Extract text into a temporary working directory. Keep Chinese and English in separate files.
-5. Use `scripts/extract_pdf_pages.py` when `pdftotext` is available to create page-delimited evidence text. Preserve the PDF page index separately from the printed page number.
-6. Render representative and difficult pages to images. Use the page image as authority for headings, bold text, line/paragraph boundaries, and printed page numbers.
+1. 在版本登记表中记录发行人、语言、文件名、文件大小、页数、PDF 元数据日期、标题页文件类型和日期、申报日期、申报来源及 SHA-256。
+2. 确认中英文 PDF 属于同一发行人、同一文件类型及同一发行版本，并记录所有不一致。将申请版本、聆讯后资料集、招股章程和全球发售版本视为不同文件身份。
+3. 运行 `scripts/verify_version_register.py`。报告未达到 `PASS` 时，不得开始版本比较，也不得作出双语完全通过的结论。
+4. 将文本提取至临时工作目录，中英文分别保存。
+5. 在具备 `pdftotext` 时，使用 `scripts/extract_pdf_pages.py` 生成按 PDF 页分隔的证据文本。分别保留 PDF 物理页序号和招股书印刷页码。
+6. 将代表性页面及疑难页面渲染为图像。标题、粗体、换行、段落边界和印刷页码以页面图像为准。
 
-### 2. Map the three target chapters
+### 2. 确定三个目标章节的范围
 
-Locate the full page ranges for:
+定位以下章节的完整起止页：
 
-- Risk Factors / 风险因素
-- Business / 业务
-- Regulations or Regulatory Overview / 监管概览、法规
+- Risk Factors／风险因素
+- Business／业务
+- Regulations or Regulatory Overview／监管概览、法规
 
-Use the table of contents, running headers, bookmarks, and chapter-ending boundaries. Do not search the whole PDF without first recording chapter ranges.
+综合目录、页眉、书签和章节结束边界确定范围。未记录章节范围前，不得直接在全文中搜索并据此摘录。
 
-### 3. Generate and adjudicate candidates
+### 3. 生成并判断候选项
 
-1. Search each target chapter with every applicable keyword family in the scope reference. Use `scripts/screen_candidates.py` on page-delimited evidence for a reproducible first-pass register.
-2. Expand every hit to its full paragraph and subsection heading. Read at least the preceding and following paragraphs.
-3. Add every hit to a candidate register with: candidate ID, chapter, language, PDF page, printed page, heading, keyword, decision, and reason.
-4. Apply the mandatory chapter test and AI/data-nexus test in the scope reference. Assign `INCLUDE`, `EXCLUDE`, or `REVIEW` and record the exact criterion code and source words supporting the decision.
-5. Include bridge paragraphs only when they are necessary to preserve the meaning or grammar of an included passage; document the reason.
-6. Run the negative-control examples in the scope reference against borderline candidates. Generic model capability, product performance, ROI, system architecture, data analytics, insurance, and R&D passages remain excluded unless they independently satisfy a positive criterion.
+1. 使用范围指引中的全部适用关键词组搜索每个目标章节。对按页分隔的证据文本运行 `scripts/screen_candidates.py`，生成可复核的第一轮候选登记表。
+2. 将每个命中扩展至完整段落和对应小节标题，并至少阅读其前后各一个段落。
+3. 将每个命中加入候选登记表，记录候选 ID、章节、语言、PDF 页、印刷页、标题、关键词、决定及理由。
+4. 应用范围指引中的强制章节测试和 AI／数据关联测试。标记为 `INCLUDE`、`EXCLUDE` 或 `REVIEW`，记录具体标准代码及支持决定的来源原文。
+5. 仅在保留已纳入内容的含义或语法确有必要时纳入衔接段落，并记录理由。
+6. 使用范围指引中的负面对照测试边界候选项。通用模型能力、产品表现、投资回报率、系统架构、数据分析、保险和研发内容，除非独立满足正面标准，否则继续排除。
 
-### 4. Produce evidence-first bilingual excerpts
+### 4. 生成证据优先的双语摘录
 
-Create separate Markdown files:
+分别创建以下 Markdown 文件：
 
-- `<issuer>_CN_source.md`: verbatim traditional-Chinese source evidence when the PDF is traditional Chinese.
-- `<issuer>_CN.md`: user-facing Chinese excerpt. Convert traditional to simplified only when requested.
-- `<issuer>_EN.md`: verbatim English excerpt.
-- `<issuer>_candidate_register.md`: all candidate decisions.
-- `<issuer>_pair_manifest.json`: Chinese-English counterpart status for every included item.
-- `<issuer>_audit.md`: verification results and unresolved issues.
+- `<issuer>_CN_source.md`：中文 PDF 为繁体时，保存逐字繁体来源证据。
+- `<issuer>_CN.md`：面向用户的中文摘录，仅在用户要求时进行繁体转简体。
+- `<issuer>_EN.md`：逐字英文摘录。
+- `<issuer>_candidate_register.md`：全部候选项及其决定。
+- `<issuer>_pair_manifest.json`：每个纳入项目的中英文对应状态。
+- `<issuer>_audit.md`：核验结果及未解决事项。
 
-Use this block pattern:
+使用以下区块格式：
 
 ```markdown
 <!-- source_file=招股书-CN.pdf; pdf_page=66; printed_page=56; id=RF-CN-001 -->
@@ -83,73 +83,73 @@ Use this block pattern:
 原文完整段落……
 ```
 
-Start a new metadata block when quoted text crosses to another PDF page. Keep page locators outside the quoted title unless the page number is printed as part of the title. Preserve source bold spans with Markdown `**...**`. Never infer bold from importance; confirm it visually or from PDF font spans.
+摘录跨越另一 PDF 页时，新建元数据区块。除非页码本身属于来源标题，否则将页码定位放在引述标题之外。使用 Markdown `**...**` 保留来源粗体。不得根据重要性推定粗体，必须通过页面图像或 PDF 字体区段确认。
 
-For traditional-to-simplified conversion:
+繁体转简体时：
 
-1. Preserve the traditional source file as immutable evidence.
-2. Convert characters only; do not change wording, punctuation, paragraphing, defined terms, or numbers.
-3. Verify the simplified output against the traditional evidence character by character through the converter mapping and manually review names, legal titles, and uncommon variants.
-4. Label the simplified file as a converted display copy, not the literal glyph form of the PDF.
+1. 将繁体来源文件作为不可变证据保留。
+2. 仅转换字符，不得改变措辞、标点、段落、定义术语或数字。
+3. 通过转换映射逐字核对简体输出与繁体证据，并人工复核名称、法规标题和少见异体字。
+4. 将简体文件标注为转换后的展示副本，不得称其为 PDF 的原始字形文本。
 
-### 5. Verify authenticity and completeness
+### 5. 核验范围、真实性、完整性和双语配对
 
-Perform all four gates in the verification reference in this order:
+依次执行核验指引中的四个 Gate：
 
-- Gate S — scope: prove that every included paragraph directly satisfies a chapter-specific criterion and that no item was included merely due to keywords or adjacency;
-- Gate A — authenticity: prove that every title and paragraph is a continuous quotation from the cited source page.
-- Gate B — completeness: prove that every candidate hit in the target chapters was resolved and that no relevant subsection was omitted.
-- Gate P — bilingual pairing: prove that every included Chinese item and every included English item has a resolved source counterpart and that no source-present counterpart is missing from the excerpt.
+- Gate S／范围：证明每个纳入段落均直接满足章节专属标准，且不是仅因关键词或相邻关系被纳入。
+- Gate A／真实性：证明每个标题和段落均为所标来源页上的连续原文。
+- Gate B／完整性：证明目标章节内的每个候选命中均已处理，且未遗漏相关小节。
+- Gate P／双语配对：证明每个中文纳入项和英文纳入项均有已解决的来源对应项，且来源中存在的对应内容未在摘录中遗漏。
 
-Run `scripts/verify_md_quotes.py` against page-delimited source text for a deterministic first pass. Treat it as a supplement to, not a substitute for, page-image review.
+对按页分隔的来源文本运行 `scripts/verify_md_quotes.py`，进行确定性的第一轮核验。该工具只能补充页面图像核查，不能替代页面图像核查。
 
-Run `scripts/verify_bilingual_pairs.py` on the pair manifest with both `--cn-md` and `--en-md` so every excerpt metadata ID is coverage-checked. Require a second extraction or visual check for every `FAIL` or `REVIEW`. Do not finalize while any unexplained `FAIL` remains. Authenticity cannot cure a Gate S failure; remove irrelevant verbatim passages rather than reporting them as verified excerpts.
+对配对清单运行 `scripts/verify_bilingual_pairs.py`，并同时传入 `--cn-md` 和 `--en-md`，确保每个摘录元数据 ID 均被覆盖。所有 `FAIL` 或 `REVIEW` 必须通过第二次文本提取或页面图像检查复核。存在无法解释的 `FAIL` 时不得最终交付。真实性通过不能弥补 Gate S 失败；应删除不相关的逐字段落，而不是将其报告为已核实摘录。
 
-### 6. Compare old and new versions when supplied
+### 6. 比较旧版与新版
 
-1. Prove the identity of both source versions in the version register before diffing. If an old source prospectus is unavailable, label the comparison `NEW SOURCE VS OLD EXCERPT`, not `OLD VS NEW PROSPECTUS`.
-2. Extract the old Word or Markdown excerpts without editing them.
-3. Compare headings and paragraphs separately after only permitted normalization: whitespace, PDF line wrapping, and—when explicitly enabled—traditional-to-simplified character mapping.
-4. Classify each item as `EXACT`, `ORTHOGRAPHIC`, `LOCALIZED WORDING`, `SUBSTANTIVE CHANGE`, `MISSING FROM NEW`, `NEW/OMITTED FROM OLD EXTRACT`, or `STRAY/CONTAMINATED`.
-5. Cross-check Chinese discrepancies against the English version. Do not use English to overwrite Chinese.
-6. Distinguish “newly added to the new prospectus” from “previously omitted from the old excerpt.” If the old prospectus itself is unavailable, state that the distinction cannot be proved.
+1. 比较前先在版本登记表中证明两个来源版本的身份。无法取得旧版招股书原件时，将比较标记为 `NEW SOURCE VS OLD EXCERPT`，不得标记为 `OLD VS NEW PROSPECTUS`。
+2. 在不编辑旧文件的前提下提取旧 Word 或 Markdown 摘录。
+3. 分别比较标题和段落。仅允许统一空白、PDF 行末换行，以及在明确启用时进行繁体转简体映射。
+4. 将每项分类为 `EXACT`、`ORTHOGRAPHIC`、`LOCALIZED WORDING`、`SUBSTANTIVE CHANGE`、`MISSING FROM NEW`、`NEW/OMITTED FROM OLD EXTRACT` 或 `STRAY/CONTAMINATED`。
+5. 使用英文版本交叉核查中文差异，但不得用英文覆盖中文原文。
+6. 区分“新版招股书新增”与“旧摘录此前漏摘”。无法取得旧版招股书原件时，明确说明无法证明二者中的哪一种情况。
 
-### 7. Pair the bilingual excerpts
+### 7. 配对中英文摘录
 
-1. Assign one stable `pair_id` to each disclosure unit. Map Chinese and English by meaning and source position, never by machine translation alone.
-2. Search the other-language source independently for every included item. Record whether the counterpart is `PRESENT`, `ABSENT`, or `UNRESOLVED`, and whether its excerpt is `INCLUDED`, `EXCLUDED`, or `MISSING`.
-3. Treat a source-present but excerpt-missing counterpart as `FAIL`. Treat genuine source asymmetry as `REVIEW` until visually confirmed and explained.
-4. Do not force one-to-one paragraph counts when the official language versions organize equivalent disclosure differently; use one pair with multiple source blocks and document the mapping.
+1. 为每个披露单元分配稳定且唯一的 `pair_id`。根据含义和来源位置配对中英文，不得仅依靠机器翻译。
+2. 对每个纳入项独立搜索另一语言来源。记录对应内容为 `PRESENT`、`ABSENT` 或 `UNRESOLVED`，并记录其摘录状态为 `INCLUDED`、`EXCLUDED` 或 `MISSING`。
+3. 来源中存在但摘录中缺失对应内容时，标记为 `FAIL`。来源确实存在语言不对称时，在通过页面核查并记录解释前标记为 `REVIEW`。
+4. 官方中英文版本以不同段落数量组织同一披露时，不得强制一段对一段。使用一个配对项关联多个来源区块，并记录对应关系。
 
-### 8. Write to Word only after Markdown and pairing pass
+### 8. Markdown 和双语配对通过后再写入 Word
 
-1. Save a new working copy; never overwrite the supplied Word file.
-2. Enable Track Changes before inserting or replacing content.
-3. Preserve the existing table structure, fonts, font sizes, spacing, heading hierarchy, page locators, bold spans, Chinese/English separation, revision author pattern, and the user's reference-document revision appearance.
-4. Insert only verified Markdown content.
-5. Verify that each passage is placed in the correct issuer, language, and chapter cell. A verbatim regulation passage placed under Business is a delivery failure.
-6. Reopen and render the resulting Word file. Confirm that tracked insertions exist in OOXML, the table is intact, revision appearance matches the agreed reference, and no unrelated cell changed.
+1. 新建工作副本，绝不覆盖用户提供的 Word 文件。
+2. 插入或替换内容前启用修订模式。
+3. 保留原有表格结构、字体、字号、间距、标题层级、页码格式、粗体、中英文分栏、修订作者规律及用户参考文件的修订显示效果。
+4. 仅插入已经核实的 Markdown 内容。
+5. 确认每段内容位于正确的发行人、语言和章节单元格。逐字准确的法规内容被放入【业务】时，仍属于交付失败。
+6. 重新打开并渲染生成的 Word 文件。确认 OOXML 中存在真实修订、表格完整、修订显示效果符合约定，且无关单元格没有变化。
 
-### 9. Consolidate and audit the final delivery
+### 9. 合并并审计最终交付文件
 
-1. Create a delivery manifest listing every required issuer, selected current output, passing version-audit report, source version IDs, source hashes, pair-audit status, chapter anchors, and expected master-document occurrence counts.
-2. Merge only the selected current outputs. Reject stale intermediate files and confirm that every required issuer is present exactly as declared.
-3. Render the consolidated final Word document after the last edit. Visually inspect representative pages from every issuer and every modified chapter, then save a render record tied to the exact final-document SHA-256.
-4. Run `scripts/verify_delivery_manifest.py` and inspect its report. Require Gate D — delivery integrity: correct versions, complete issuer inventory, correct chapter placement, passing pair audits, tracked revisions when requested, a current render record, and no unresolved failures.
+1. 创建交付清单，列明每个必需发行人、选定的当前输出、通过的版本审计报告、来源版本 ID、来源哈希、双语配对审计状态、章节锚点及其在总文档中的预期出现次数。
+2. 仅合并选定的当前输出。排除过时的中间文件，并确认每个必需发行人均按清单准确出现。
+3. 在最后一次编辑后渲染合并完成的 Word 文件。目视检查每个发行人及每个修改章节的代表性页面，随后保存与最终 Word 文件 SHA-256 绑定的渲染记录。
+4. 运行 `scripts/verify_delivery_manifest.py` 并检查报告。Gate D／交付完整性必须证明版本正确、发行人清单完整、章节位置正确、双语配对审计通过、按要求存在修订、渲染记录为最新，且不存在未解决失败项。
 
-## Report the result
+## 报告结果
 
-Lead with one of these conclusions, supported by saved gate reports:
+根据已保存的 Gate 报告，以以下结论之一开头：
 
-- `PASS`: all required gates for the requested scope passed.
-- `PASS WITH REVIEW ITEMS`: quotations are authentic, but explicitly listed scope or formatting items remain uncertain.
-- `FAIL`: any quotation cannot be traced continuously to its cited source, a page/title is wrong, source content was altered, or unexplained omissions remain.
+- `PASS`：本次请求范围所需的全部 Gate 均通过。
+- `PASS WITH REVIEW ITEMS`：引文真实，但仍存在明确列出的范围或格式复核事项。
+- `FAIL`：任何引文无法连续追溯至所标来源、页码或标题错误、来源内容被改动，或仍存在无法解释的遗漏。
 
-Use claim-specific thresholds:
+按照结论类型应用不同门槛：
 
-- Say `quotation authentic` only after Gate A passes for that item.
-- Say `coverage complete` only after Gate B passes.
-- Say `Chinese and English match` only after Gate P passes with no missing counterpart.
-- Say `lawyer-ready` only after Gates S, A, B, P, formatting, and D all pass and the final Word file has been rendered after the last edit.
+- 仅在某项 Gate A 通过后，声称该项“与原文一致”。
+- 仅在 Gate B 通过后，声称“摘录完整”。
+- 仅在 Gate P 通过且不存在缺失对应项后，声称“中英文匹配”。
+- 仅在 Gate S、A、B、P、格式检查和 Gate D 全部通过，且最终 Word 文件在最后一次编辑后已经渲染时，声称“可交付律师”。
 
-Report counts for included, excluded, review, exact-match, paired, one-sided, and failed items. List page-specific issues. State which source files were inspected, which gate reports were produced, and which output files were created or modified.
+报告纳入、排除、复核、精确匹配、已配对、单边及失败项数量。逐页列出问题。说明检查了哪些来源文件、生成了哪些 Gate 报告，以及创建或修改了哪些输出文件。
