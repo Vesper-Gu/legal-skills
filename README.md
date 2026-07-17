@@ -8,6 +8,7 @@ Personal Codex and agent skills exported from local development.
 - `podcast-notes`
 - `safeai-us-privacy-expert`
 - `security-compliance-cn-data`
+- `prospectus-data-compliance`
 
 ## Moved to Standalone Repos
 
