@@ -1,4 +1,4 @@
 interface:
   display_name: "招股书数据合规摘录"
-  short_description: "双语自动筛选、原文核验、版本比较、合并及最终交付完整性检查"
-  default_prompt: "使用 $prospectus-data-compliance 筛选并逐段核验中英文招股书的数据合规原文，完成双语配对和交付检查。"
+  short_description: "双语筛选、原文标题全量核验、格式保真、版本比较及交付检查"
+  default_prompt: "使用 $prospectus-data-compliance 筛选并全量核验中英文招股书的数据合规原文和完整来源标题，完成双语配对、Word 格式保真及最终交付检查。"

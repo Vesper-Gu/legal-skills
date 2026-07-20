@@ -13,6 +13,8 @@
 
 Create a version record for every source PDF before extraction:
 
+Before the version register, freeze a task roster for every requested issuer. Record the official issuer name, required simplified display name, `INCLUDED`/`EXCLUDED` status, reason for exclusion, CN and EN source availability, expected final anchor count, and destination row/order. Treat the roster as immutable input to the delivery manifest; every later user addition or deletion must create a new roster version and invalidate the prior Gate D report.
+
 | Field | Requirement |
 |---|---|
 | `version_id` | Stable identifier combining issuer, document type, filing date, and language |
@@ -137,8 +139,10 @@ Create JSON with this shape and run `scripts/verify_delivery_manifest.py`:
 {
   "master_document": "output/final.docx",
   "require_tracked_changes": true,
+  "require_simplified_chinese": true,
   "render_record": "output/final-render-report.json",
   "version_audit_report": "output/version-audit-report.json",
+  "excluded_issuers": [],
   "required_issuers": ["Issuer A", "Issuer B"],
   "issuers": [
     {
@@ -171,11 +175,64 @@ The render record must contain:
   "document_sha256": "SHA-256 of the exact final.docx that was rendered",
   "rendered_at": "2026-07-17T16:00:00+08:00",
   "issuers_checked": ["Issuer A", "Issuer B"],
+  "modified_pages_checked": "ALL",
+  "gate_f_report": "final-format-report.json",
   "render_artifacts": ["rendered-final.pdf"]
 }
 ```
 
 Paths inside the render record are resolved relative to the render record file. The verifier checks inventory, paths, hashes, issuer-scoped anchor counts, chapter anchors, pair-audit status, tracked-change presence, and whether the render record covers the exact final document hash. Its pass is necessary but not sufficient: visually inspect the render artifacts before recording `PASS`.
+
+The Gate F report must bind to the same final Word SHA-256 and enumerate every new or modified paragraph and every final rendered page containing one. Record paragraph-boundary checks, copied reference style, paragraph-property comparison, heading-completeness status, simplified-Chinese status and visual page status. `modified_pages_checked` may be `ALL` only when the checked-page inventory covers every page mapped from the modified paragraphs.
+
+Use this minimum Gate F shape:
+
+```json
+{
+  "status": "PASS",
+  "document_sha256": "SHA-256 of the exact final.docx",
+  "modified_paragraphs": ["issuer-a-cn-risk-001"],
+  "checked_paragraphs": ["issuer-a-cn-risk-001"],
+  "modified_pages": [42],
+  "checked_pages": [42],
+  "heading_completeness": {"checked": 1, "failed": 0, "review": 0},
+  "paragraph_format": {"checked": 1, "failed": 0, "review": 0},
+  "simplified_chinese": {"required": true, "checked": 1, "failed": 0, "review": 0},
+  "negative_checks": {
+    "truncated_headings": 0,
+    "non_source_headings": 0,
+    "table_header_fragments": 0,
+    "line_per_paragraph": 0,
+    "traditional_residue": 0
+  }
+}
+```
+
+The delivery verifier requires exact set equality between modified and checked paragraph IDs and between modified and checked pages. When the document contains tracked changes, both inventories must be non-empty. Set `require_simplified_chinese` in the master manifest whenever the user requests simplified Chinese; then the simplified-Chinese summary is mandatory and must have zero failures and reviews.
+
+Add an exclusion audit to the delivery package. For every roster entry marked `EXCLUDED`, search the final document, contents, tables, audit statistics, filenames and manifest for its official name, display name and known aliases. Any unexplained hit fails Gate D. Do not interpret deletion of one table row as proof that the issuer was removed from the package.
+
+Represent exclusions in the master manifest and report as follows:
+
+```json
+{
+  "excluded_issuers": [
+    {"issuer": "Excluded Issuer", "aliases": ["排除公司", "Excluded Brand"]}
+  ],
+  "exclusion_audit_report": "output/exclusion-audit.json"
+}
+```
+
+```json
+{
+  "status": "PASS",
+  "document_sha256": "SHA-256 of the exact final.docx",
+  "checked_aliases": ["Excluded Issuer", "排除公司", "Excluded Brand"],
+  "residual_hits": []
+}
+```
+
+Always include `excluded_issuers` as an array, even when empty. When it is non-empty, the verifier requires the exclusion report, independently searches the final Word text for every declared name and alias, and rejects a stale hash or any residual hit.
 
 When the user requires a fixed revision color, inspect the reference document instead of assuming an RGB value. Add `required_revision_color` to the delivery manifest and the same inspected RGB value as `revision_color_verified` in the render record. The verifier then requires every text-bearing tracked insertion run to use that direct color and requires matching render evidence.
 
@@ -186,10 +243,17 @@ Base every final claim on the latest saved reports, not conversation memory.
 | Claim | Required evidence |
 |---|---|
 | A specific paragraph is original | Gate A pass plus page image check |
+| A heading is original and complete | Gate A heading-completeness audit for that exact heading, including all physical lines and its body transition |
 | No relevant passage was missed | Gate B pass and fully resolved candidate register |
 | Chinese and English match | Gate P pass and no missing or unresolved pair |
 | Correct versions were compared | Completed version register and source hashes |
-| Final Word is complete | Gate D pass plus post-edit render |
-| Lawyer-ready | All gates pass, no review item, and final artifact hash recorded |
+| Chinese display is simplified | Character-only conversion audit, immutable traditional evidence, zero non-whitelisted residue |
+| Word formatting matches the reference | Gate F pass for every modified paragraph and modified page |
+| A deleted issuer is absent | Exclusion audit with zero unexplained residual hits |
+| A reported problem is resolved | The corrected final hash passes every affected Gate and the relevant negative test returns zero |
+| Final Word is complete | Gate D and Gate F pass plus post-edit full modified-page render audit |
+| Lawyer-ready | Gates S, A, B, P, F and D pass, no review item, and final artifact hash recorded |
 
 If the evidence proves only that no error was found in the checked sample, say exactly that. Never upgrade a sample-based result to a document-wide assurance.
+
+Do not say “已解决”, “全部检查”, “格式已统一” or equivalent while any affected Gate is stale, still running, sampled, bound to a prior hash, or has unresolved review items. Say “已修正，尚待最终核验” until the last post-edit reports pass.

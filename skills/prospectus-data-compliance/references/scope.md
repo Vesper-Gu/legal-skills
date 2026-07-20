@@ -93,6 +93,11 @@ Exclude generic AI integration, model capability, inference, generation quality,
 ## 7. Paragraph and heading boundaries
 
 - Include every qualifying paragraph in full, even when only one sentence is relevant.
+- Use only a heading that appears on the rendered source page and structurally governs the quoted paragraph. Never create an editorial, descriptive, translated, shortened, or inferred heading.
+- Reconstruct a wrapped heading from all consecutive physical lines that share its heading style and column position. Continue across a page break when the source layout shows the same heading continues; stop only at a proved heading boundary, body-style transition, or complete terminal line. Preserve source punctuation and join Chinese physical lines without inventing spaces.
+- Treat any nonterminal strict prefix of a longer layout-backed heading as incomplete. Also treat a dangling conjunction, preposition, possessive, comma, colon, or syntactically unfinished clause as `REVIEW` until the following line is checked.
+- If no source heading exists, cite only the nearest genuine source section heading or leave the heading field empty according to the output schema. Never manufacture a label to improve readability.
+- Recover paragraphs from semantic and layout boundaries, not PDF line breaks. Automatic wrapping within one source paragraph must remain one excerpt paragraph; a blank line, indentation change, list marker, or font/layout transition must be visually proved before creating a new paragraph.
 - Do not include an entire Business or Regulations subsection merely because one paragraph qualifies. Decide each paragraph separately.
 - Do not include an entire Risk Factors subsection automatically. Preserve the relevant risk heading and every complete qualifying paragraph; include a non-qualifying bridge paragraph only when omission would make the quoted risk grammatically incomplete or materially misleading, and record why.
 - Include a preceding definition or setup paragraph only when the qualifying paragraph cannot be understood accurately without it.
@@ -116,6 +121,9 @@ Use these as regression tests:
 | Access control, encryption, masking, deletion, incident response, audit, training, or data-governance measures | `INCLUDE` | `BU-SAFEGUARD` |
 | PRC/overseas counsel states data/cyber/privacy compliance or adequacy of measures | `INCLUDE` | `BU-ASSURANCE` |
 | AI passage discusses integration cost, workflow disruption or competition only | `EXCLUDE` | No AI/data nexus |
+| Extracted title is only the first line of a longer bold heading | `REVIEW` then reconstruct | A physical line is not a complete source heading |
+| `Number of`, `Key Arrangement`, a column label, chart caption, award row, or table header appears near a keyword | `EXCLUDE` | Table/chart contamination, not a governing source heading or qualifying paragraph |
+| Proposed title accurately summarizes the paragraph but does not appear in the PDF | `EXCLUDE` | Non-source editorial heading violates authenticity |
 
 ## 9. Keyword families
 
