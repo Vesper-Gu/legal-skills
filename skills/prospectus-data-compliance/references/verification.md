@@ -7,7 +7,7 @@
 3. Gate A: authenticity
 4. Gate B: completeness
 5. Gate P: bilingual pairing
-6. Formatting verification
+6. Gate F: formatting and structural fidelity
 7. Version comparison
 8. Word tracked changes
 9. Gate D: delivery integrity
@@ -24,6 +24,8 @@ Use this order when evidence conflicts:
 5. Existing excerpt or Word transcription
 
 Treat OCR as provisional. Verify every OCR-derived quotation against the rendered page.
+
+Preserve validation independence. The Gate A/B/F verifier must reopen the source files and derive its own page text, layout spans or rendered-page evidence. It must not treat the generator's candidate register, reconstructed headings, paragraph boundaries, normalized strings or manually supplied expected answer as ground truth. When generation and verification use the same library, require a second evidence mode such as rendered-page geometry, object-level spans or a separately configured extractor.
 
 ## 2. Gate S: scope
 
@@ -46,7 +48,9 @@ For every included item, verify all of the following:
 
 - the cited PDF is the correct issuer and language;
 - the PDF page and printed page exist and correspond;
-- the heading is copied exactly and belongs to that paragraph;
+- the heading is copied exactly, is complete, and structurally belongs to that paragraph;
+- every physical line of a wrapped or cross-page heading was captured in source order, with no strict-prefix truncation;
+- the heading exists as source text; no descriptive, translated, shortened, inferred or editorial heading was introduced;
 - every sentence is a continuous source quotation in the correct order;
 - no word, punctuation mark, number, defined term, footnote marker, or paragraph boundary was added, deleted, or corrected;
 - no text was imported from a different issuer, adjacent Word-table row, older prospectus, or the other language version;
@@ -54,6 +58,8 @@ For every included item, verify all of the following:
 - traditional-to-simplified conversion, if requested, changes characters only and retains the traditional source evidence.
 
 Run the quote verifier on raw-glyph excerpts or against a separately converted source-text file. Then manually inspect page images for all failures, line-break anomalies, bold spans, and unusual characters.
+
+Run a dedicated heading-completeness audit over every included heading, not a sample. Re-derive heading events from source layout and record page, bounding region, style continuity, all joined physical lines and the following body transition. Fail when an output heading is a nonterminal strict prefix of a longer source heading, ends in a dangling function word or unfinished clause, equals a table/chart field such as `Number of`, or cannot be located as a governing source heading. A title string found somewhere in extracted text is insufficient unless its complete boundary and relationship to the paragraph are proved.
 
 Accept normalization only for:
 
@@ -93,11 +99,27 @@ Build a pair manifest covering every included item in both languages. Verify:
 
 Run `scripts/verify_bilingual_pairs.py` with both Markdown files. Gate P is `FAIL` for a missing source-present counterpart, unpaired Markdown ID, invalid or duplicate pair, or incomplete source locator. It is `REVIEW` for source asymmetry, any unresolved counterpart, or a manifest-only run without Markdown coverage. A clean bilingual-completeness claim requires zero `FAIL` and zero `REVIEW`.
 
-## 6. Formatting verification
+## 6. Gate F: formatting and structural fidelity
 
-Check title hierarchy, printed page locators, blank lines, paragraph indentation, numbering, bullets, footnotes, and bold/italic spans against rendered pages.
+Gate F is separate from quote authenticity. Check title hierarchy, printed page locators, blank lines, paragraph indentation, numbering, bullets, footnotes, and bold/italic spans against rendered source pages and the user's reference Word document.
 
 Do not mistake visually prominent page headers for excerpt headings. Do not infer bold from semantic importance. Record the page locator next to the excerpt heading in the user's established style, while keeping the locator outside quoted source text.
+
+For every new or modified Word paragraph:
+
+- prove its source paragraph boundary independently from PDF physical lines;
+- keep automatic PDF line wrapping inside one Word paragraph and remove extraction-only line-end hyphenation only when proved;
+- create a new Word paragraph only for a genuine source paragraph, list item or heading boundary;
+- compare paragraph style, direct formatting, line spacing, before/after spacing, indentation, keep rules, font, size and language properties with a pre-existing accepted paragraph from the same table, language column and chapter role;
+- check that one source paragraph was not exploded into one Word paragraph per physical line;
+- check that multiple source paragraphs were not silently merged;
+- apply tracked-change markup without discarding the copied paragraph properties.
+
+Inspect OOXML for all new or modified paragraphs. After the last edit, render the exact final Word file and visually inspect every final page containing a new or modified passage, plus the preceding and following page when pagination could affect layout. Sampling or issuer-level representative pages cannot produce Gate F `PASS` for a document-wide formatting claim.
+
+When simplified Chinese is requested, verify every user-visible Chinese run after conversion. Compare it through a documented character-only mapping to the immutable traditional source evidence. Fail for unexplained traditional-character residue, wording changes, punctuation changes, missing text, or conversions that alter an official name; maintain an explicit whitelist for intentional variants.
+
+Gate F is `FAIL` for any unproved paragraph boundary, line-per-paragraph artifact, inconsistent spacing/style, incomplete source heading, unexplained traditional-character residue, or uninspected modified page. Use `REVIEW` only when rendering or source layout is genuinely inaccessible.
 
 ## 7. Version comparison
 
@@ -122,7 +144,7 @@ When a Word deliverable is requested:
 3. Enable Track Changes (`w:trackRevisions`) in document settings and encode insertions as tracked revisions rather than merely coloring or underlining text.
 4. Preserve source bold inside tracked insertions.
 5. Do not modify unrelated cells, styles, headers, footers, or metadata.
-6. Reopen the saved file, inspect OOXML for tracked insertions, and render representative pages for visual QA.
+6. Reopen the saved file, inspect OOXML for tracked insertions and all modified paragraph properties, and render every page containing modified content for visual QA.
 7. Verify issuer, language, and chapter destination for every insertion; quotation authenticity does not cure placement in the wrong table cell.
 8. Report the new output path and confirm that the original hash is unchanged.
 
@@ -133,13 +155,15 @@ Do not treat revision color as proved by tracked-change markup alone. When a fix
 Before final delivery, create and verify the delivery manifest described in `delivery.md`. Confirm:
 
 - every required issuer appears once in the manifest and at the declared anchor count in the final document;
+- every excluded or deleted issuer has zero residual anchors, excerpts, table rows, contents entries and filename references in the final package;
 - only the selected current issuer output was merged and no stale intermediate was substituted;
 - source version IDs and hashes are present and consistent;
 - the version-register audit is `PASS` and the compared CN/EN sources are a reciprocal version pair;
 - every issuer has a passing pair audit;
 - chapter anchors and destination cells are correct;
 - tracked revisions exist when requested;
-- the final Word file was rendered after the last edit and representative pages from every issuer were visually checked.
+- Gate F is `PASS` for the exact final Word hash;
+- the final Word file was rendered after the last edit and every page containing new or modified content was visually checked.
 
 Run `scripts/verify_delivery_manifest.py`. Gate D cannot pass on manifest assertions alone: attach the post-edit render record and record the final artifact SHA-256.
 
@@ -155,8 +179,10 @@ End with:
 - source hashes and versions;
 - included/excluded/review counts;
 - Gate S pass/fail counts and every removed false positive;
+- heading-completeness counts, including strict-prefix, dangling-fragment, table-header and non-source-title failures;
 - quote-verifier pass/fail counts;
 - bilingual paired/missing/asymmetric/unresolved counts;
+- Gate F paragraph-property, modified-page, simplified-Chinese and negative-residue counts;
 - delivery-manifest and master-document status when applicable;
 - unresolved items;
 - whether complete coverage can be claimed;

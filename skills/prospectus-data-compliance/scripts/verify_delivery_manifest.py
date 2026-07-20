@@ -39,6 +39,39 @@ def normalize_text(value: str) -> str:
     return re.sub(r"\s+", "", value)
 
 
+def valid_unique_strings(value: Any) -> bool:
+    return (
+        isinstance(value, list)
+        and all(require_text(item) for item in value)
+        and len(value) == len(set(value))
+    )
+
+
+def valid_unique_pages(value: Any) -> bool:
+    return (
+        isinstance(value, list)
+        and all(isinstance(item, int) and not isinstance(item, bool) and item > 0 for item in value)
+        and len(value) == len(set(value))
+    )
+
+
+def check_zero_failure_summary(
+    label: str, value: Any, errors: list[str]
+) -> None:
+    if not isinstance(value, dict):
+        errors.append(f"Gate F: missing or invalid {label}")
+        return
+    checked = value.get("checked")
+    failed = value.get("failed")
+    review = value.get("review")
+    if not isinstance(checked, int) or isinstance(checked, bool) or checked < 0:
+        errors.append(f"Gate F: {label}.checked must be a non-negative integer")
+    if failed != 0:
+        errors.append(f"Gate F: {label}.failed must be 0")
+    if review != 0:
+        errors.append(f"Gate F: {label}.review must be 0")
+
+
 def read_docx(path: Path) -> tuple[str, int, int, int, bool, list[str | None]]:
     with zipfile.ZipFile(path) as archive:
         root = ET.fromstring(archive.read("word/document.xml"))
@@ -212,6 +245,37 @@ def validate(manifest: Any, manifest_path: Path) -> dict[str, Any]:
         if extra:
             errors.append(f"unexpected issuer entries: {extra}")
 
+    excluded = manifest.get("excluded_issuers")
+    if not isinstance(excluded, list):
+        errors.append("excluded_issuers must be an array, even when empty")
+        excluded = []
+    excluded_aliases: list[str] = []
+    excluded_names: list[str] = []
+    for index, item in enumerate(excluded, start=1):
+        if not isinstance(item, dict) or not require_text(item.get("issuer")):
+            errors.append(f"excluded issuer entry #{index}: missing issuer")
+            continue
+        name = item["issuer"].strip()
+        aliases = item.get("aliases")
+        if not valid_unique_strings(aliases):
+            errors.append(f"excluded issuer {name}: aliases must be a unique string array")
+            aliases = []
+        names = [name, *aliases]
+        if len(names) != len(set(names)):
+            errors.append(f"excluded issuer {name}: duplicate issuer name or alias")
+        excluded_names.append(name)
+        excluded_aliases.extend(names)
+        for alias in names:
+            if normalize_text(alias) in compact_text:
+                errors.append(
+                    f"excluded issuer {name}: residual anchor or text found for {alias!r}"
+                )
+    if len(excluded_names) != len(set(excluded_names)):
+        errors.append("excluded_issuers contains duplicate issuers")
+    overlap = set(required) & set(excluded_names)
+    if overlap:
+        errors.append(f"issuers cannot be both required and excluded: {sorted(overlap)}")
+
     issuer_results: list[dict[str, Any]] = []
     segment_specs: list[tuple[int, str, dict[str, Any], str]] = []
     for name in required:
@@ -300,6 +364,38 @@ def validate(manifest: Any, manifest_path: Path) -> dict[str, Any]:
             errors.append(f"{label}: missing chapter anchors {missing_chapters}")
 
     master_hash = sha256(master)
+
+    exclusion_report_value = manifest.get("exclusion_audit_report")
+    if excluded:
+        if not require_text(exclusion_report_value):
+            errors.append("missing exclusion_audit_report for excluded issuers")
+        else:
+            exclusion_report_path = resolve(base, exclusion_report_value)
+            if not exclusion_report_path.is_file():
+                errors.append(f"exclusion_audit_report not found: {exclusion_report_path}")
+            else:
+                try:
+                    exclusion_report = json.loads(
+                        exclusion_report_path.read_text(encoding="utf-8")
+                    )
+                    if exclusion_report.get("status") != "PASS":
+                        errors.append("exclusion_audit_report status is not PASS")
+                    if str(exclusion_report.get("document_sha256", "")).lower() != master_hash:
+                        errors.append(
+                            "exclusion_audit_report document_sha256 is stale or incorrect"
+                        )
+                    checked_aliases = exclusion_report.get("checked_aliases")
+                    if not valid_unique_strings(checked_aliases) or set(checked_aliases) != set(
+                        excluded_aliases
+                    ):
+                        errors.append(
+                            "exclusion_audit_report does not cover every excluded issuer alias"
+                        )
+                    if exclusion_report.get("residual_hits") != []:
+                        errors.append("exclusion_audit_report residual_hits must be empty")
+                except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+                    errors.append(f"invalid exclusion_audit_report: {exc}")
+
     render_value = manifest.get("render_record")
     if not require_text(render_value):
         errors.append("missing render_record")
@@ -328,6 +424,109 @@ def validate(manifest: Any, manifest_path: Path) -> dict[str, Any]:
                 checked = render.get("issuers_checked")
                 if not isinstance(checked, list) or set(required) - set(checked):
                     errors.append("render_record does not cover every required issuer")
+                if render.get("modified_pages_checked") != "ALL":
+                    errors.append("render_record modified_pages_checked must be ALL")
+                gate_f_value = render.get("gate_f_report")
+                if not require_text(gate_f_value):
+                    errors.append("render_record is missing gate_f_report")
+                else:
+                    gate_f_path = resolve(render_path.parent, gate_f_value)
+                    if not gate_f_path.is_file():
+                        errors.append(f"Gate F report not found: {gate_f_path}")
+                    else:
+                        try:
+                            gate_f = json.loads(gate_f_path.read_text(encoding="utf-8"))
+                            if gate_f.get("status") != "PASS":
+                                errors.append("Gate F report status is not PASS")
+                            if str(gate_f.get("document_sha256", "")).lower() != master_hash:
+                                errors.append(
+                                    "Gate F report document_sha256 is stale or incorrect"
+                                )
+                            modified_paragraphs = gate_f.get("modified_paragraphs")
+                            checked_paragraphs = gate_f.get("checked_paragraphs")
+                            if not valid_unique_strings(modified_paragraphs):
+                                errors.append(
+                                    "Gate F modified_paragraphs must be a unique string array"
+                                )
+                                modified_paragraphs = []
+                            if not valid_unique_strings(checked_paragraphs):
+                                errors.append(
+                                    "Gate F checked_paragraphs must be a unique string array"
+                                )
+                                checked_paragraphs = []
+                            if set(modified_paragraphs) != set(checked_paragraphs):
+                                errors.append(
+                                    "Gate F does not check every modified paragraph"
+                                )
+                            modified_pages = gate_f.get("modified_pages")
+                            checked_pages = gate_f.get("checked_pages")
+                            if not valid_unique_pages(modified_pages):
+                                errors.append(
+                                    "Gate F modified_pages must be a unique positive-integer array"
+                                )
+                                modified_pages = []
+                            if not valid_unique_pages(checked_pages):
+                                errors.append(
+                                    "Gate F checked_pages must be a unique positive-integer array"
+                                )
+                                checked_pages = []
+                            if set(modified_pages) != set(checked_pages):
+                                errors.append("Gate F does not check every modified page")
+                            if require_tracked and insertions + deletions > 0:
+                                if not modified_paragraphs or not modified_pages:
+                                    errors.append(
+                                        "Gate F has no modified paragraphs or pages despite tracked changes"
+                                    )
+                            check_zero_failure_summary(
+                                "heading_completeness",
+                                gate_f.get("heading_completeness"),
+                                errors,
+                            )
+                            check_zero_failure_summary(
+                                "paragraph_format",
+                                gate_f.get("paragraph_format"),
+                                errors,
+                            )
+                            simplified = gate_f.get("simplified_chinese")
+                            if bool(manifest.get("require_simplified_chinese")):
+                                check_zero_failure_summary(
+                                    "simplified_chinese", simplified, errors
+                                )
+                                if not isinstance(simplified, dict) or simplified.get(
+                                    "required"
+                                ) is not True:
+                                    errors.append(
+                                        "Gate F simplified_chinese.required must be true"
+                                    )
+                            negative_checks = gate_f.get("negative_checks")
+                            required_negative = {
+                                "truncated_headings",
+                                "non_source_headings",
+                                "table_header_fragments",
+                                "line_per_paragraph",
+                                "traditional_residue",
+                            }
+                            if not isinstance(negative_checks, dict):
+                                errors.append("Gate F is missing negative_checks")
+                            else:
+                                missing_negative = required_negative - set(negative_checks)
+                                if missing_negative:
+                                    errors.append(
+                                        "Gate F negative_checks missing keys: "
+                                        f"{sorted(missing_negative)}"
+                                    )
+                                nonzero_negative = {
+                                    key: negative_checks.get(key)
+                                    for key in required_negative
+                                    if negative_checks.get(key) != 0
+                                }
+                                if nonzero_negative:
+                                    errors.append(
+                                        "Gate F negative checks must all be zero: "
+                                        f"{nonzero_negative}"
+                                    )
+                        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+                            errors.append(f"invalid Gate F report: {exc}")
                 artifacts = render.get("render_artifacts")
                 if not isinstance(artifacts, list) or not artifacts:
                     errors.append("render_record has no render_artifacts")
