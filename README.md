@@ -1,11 +1,10 @@
-# Codex Skills
+# Legal Skills
 
-Personal Codex and agent skills exported from local development.
+Codex and agent skills for legal, privacy, regulatory, and compliance work.
 
 ## Included Skills
 
 - `resume-cn-internet`
-- `podcast-notes`
 - `safeai-us-privacy-expert`
 - `security-compliance-cn-data`
 - `prospectus-data-compliance`
